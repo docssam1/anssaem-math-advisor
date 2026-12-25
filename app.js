@@ -51,7 +51,23 @@
     t6: '마지막은 문제은행입니다. 모의고사 문항마다 비슷한 문제가 세 개씩 있어요. 약한 유형만 골라 문제지를 만들어 보세요.',
     t7: '그럼 이제 시작해 볼까요?'
   };
-  const clip = k => `hello/${k}.mp4?v=1`, still = k => `hello/${k}.webp?v=1`;
+  const clip = k => `hello/${k}.mp4?v=4`, still = k => `hello/${k}.webp?v=4`;
+  // 뒷배경 없는 인물. 영상은 위 절반이 색, 아래 절반이 투명도이고 여기서 한 장면씩 합친다.
+  const person = (id, label) => `<div class="who"${id ? ` id="${id}"` : ''}><img alt="${label}" width="512" height="512"><canvas width="512" height="512" aria-hidden="true"></canvas><video playsinline preload="auto" tabindex="-1" aria-hidden="true"></video></div>`;
+  function cutout(box) {
+    const v = box.querySelector('video'), img = box.querySelector('img'), out = box.querySelector('canvas').getContext('2d'), N = 512, c = document.createElement('canvas');
+    c.width = N; c.height = N * 2; const g = c.getContext('2d', { willReadFrequently: true });
+    const paint = () => {
+      if (v.readyState < 2 || v.videoHeight !== v.videoWidth * 2) return;
+      g.drawImage(v, 0, 0, N, N * 2); const a = g.getImageData(0, 0, N, N), m = g.getImageData(0, N, N, N).data, d = a.data;
+      for (let i = 0; i < d.length; i += 4) d[i + 3] = m[i];
+      out.putImageData(a, 0, 0); out.clearRect(0, 0, N, 3); img.style.visibility = 'hidden';
+    };
+    const next = v.requestVideoFrameCallback ? f => v.requestVideoFrameCallback(f) : f => requestAnimationFrame(f);
+    let on = false; const loop = () => { if (!box.isConnected) { on = false; return; } paint(); if (v.paused && !v.requestVideoFrameCallback) { on = false; return; } next(loop); };
+    v.addEventListener('playing', () => { if (!on) { on = true; next(loop); } }); v.addEventListener('ended', paint);
+    return { v, pose: k => { if (img.style.visibility !== 'hidden') img.src = still(k); } };
+  }
   let sound = false, said = '';
   // 지금까지 한 일에 따라 인사, 권할 단추, 반짝일 곳을 정한다.
   function hello() {
@@ -63,32 +79,68 @@
     if (store.get('seminar')) return { k: ['g2'], at: 'sig1', go: ['시그니처 1회 시작하기', '#/exam/sig1'] };
     return { k: ['g1', 'g0'], at: 'talk', go: ['설명회 보기', '#/seminar'] };
   }
-  const cover = e => { const w = graded(e); return `<a class="cover" href="#/exam/${e.id}" tabindex="-1" aria-hidden="true"><img src="covers/${e.id}.webp?v=1" width="340" height="481" alt="">${w ? `<span class="stamp"><b>${points(e, new Set(w))}</b>점</span>` : ''}</a>`; };
+  const cover = e => { const w = graded(e); return `<a class="cover" href="#/exam/${e.id}" tabindex="-1" aria-hidden="true"><img src="covers/q-${e.id}.webp?v=3" width="540" height="570" alt="">${w ? `<span class="stamp"><b>${points(e, new Set(w))}</b>점</span>` : ''}</a>`; };
   const examCard = e => { const w = graded(e); return `<li class="exam" data-at="${e.id}">${cover(e)}<div class="info"><h3>${e.mark.join(' ')}</h3><p>${e.minutes}분 · 30문항${w ? ` · <b class="red">틀린 문항 ${w.length}개</b>` : store.get('open-' + e.id) ? ' · 채점 전' : ''}</p><div class="row"><a class="btn main" href="#/exam/${e.id}" aria-label="${e.name} ${w ? '다시 풀기' : '시작하기'}">${w ? '다시 풀기' : '시작하기'}</a><a class="btn soft" data-tour="check" href="#/check/${e.id}" aria-label="${e.name} 채점·진단">채점·진단</a></div><div class="links"><button data-print="${e.id}" aria-label="${e.name} 시험지 인쇄">인쇄</button><a href="#/answer/${e.id}" aria-label="${e.name} 답안">답안</a><a data-tour="lecture" href="#/lecture/${e.id}" aria-label="${e.name} 풀이 강의">풀이 강의</a><a href="#/similar/${e.id}" aria-label="${e.name} 유사문제">유사문제</a></div></div></li>`; };
-  // 재원생 성적에서 위에서부터 p% 자리에 있는 점수
-  const cut = (e, p) => (e.rank.find(x => x[1] >= p) || e.rank.at(-1))[0];
+  // 아카이브 성적 기준의 판정(일품·실력·심화·경시)을 색 단계로: 0 노력요함 … 5 경시 가능
+  const tone = s => s === '경시 가능' ? 5 : ['노력', '일품', '실력', '심화', '경시'].indexOf(s.slice(0, 2));
+  const levels = e => { const o = []; [...e.bands].reverse().forEach(([s, v]) => { const n = Math.min(4, tone(s)); if (n && !o.some(x => x[0] === n)) o.push([n, v]); }); return o; };
   function comparePanel() {
     const any = LAST.some(first), w = v => Math.min(100, v / 80 * 100);
-    return `<div class="compare" data-tour="compare"><h3>지필드 재원생 성적과 비교</h3><p>채점하면 실제 재원생 중 상위 몇 %인지 나옵니다.</p><ul>${LAST.map(e => { const f = first(e), p = f && points(e, f); return `<li><b>${e.mark[1]}</b><div class="track" role="img" aria-label="${e.name} 재원생 평균 ${e.average}점${f ? `, 내 점수 ${p}점` : ''}"><i class="zone" style="left:${w(cut(e, 75))}%;width:${w(cut(e, 25)) - w(cut(e, 75))}%"></i><i class="avg" style="left:${w(e.average)}%"></i>${f ? `<i class="me" style="left:${w(p)}%"></i>` : ''}</div><span>${f ? `상위 ${rankOf(e, p)}%` : `평균 ${e.average}`}</span></li>`; }).join('')}</ul><div class="legend"><span><i class="zone"></i>재원생 가운데 절반</span><span><i class="avg"></i>평균</span>${any ? '<span><i class="me"></i>내 점수</span>' : ''}</div><a class="btn" href="#/check/${(LAST.findLast(first) || LAST[0]).id}">1~4회 누적 진단</a></div>`;
+    return `<div class="compare" data-tour="compare"><h3>지필드 재원생 성적과 비교</h3><p>채점하면 재원생 중 상위 몇 %인지, 일품·실력·심화·경시 가운데 어디까지 가능한지 나옵니다.</p><ul>${LAST.map(e => { const f = first(e), p = f && points(e, f); return `<li><b>${e.mark[1]}</b><div class="track" role="img" aria-label="${e.name} 재원생 평균 ${e.average}점${f ? `, 내 점수 ${p}점` : ''}">${levels(e).map(([n, v], k, o) => `<i class="zone z${n}" style="left:${w(v)}%;width:${w(o[k + 1]?.[1] ?? 80) - w(v)}%"></i>`).join('')}<i class="avg" style="left:${w(e.average)}%"></i>${f ? `<i class="me" style="left:${w(p)}%"></i>` : ''}</div><span>${f ? `<b>상위 ${rankOf(e, p)}%</b>` : `평균 ${e.average}`}</span>${f ? `<em>${place(e, p)}</em>` : ''}</li>`; }).join('')}</ul><div class="legend">${['일품', '실력', '심화', '경시'].map((x, k) => `<span><i class="zone z${k + 1}"></i>${x}</span>`).join('')}<span><i class="avg"></i>평균</span>${any ? '<span><i class="me"></i>내 점수</span>' : ''}</div><a class="btn" href="#/check/${(LAST.findLast(first) || LAST[0]).id}">1~4회 누적 진단</a></div>`;
+  }
+  // 지필드 황소 대비 과정(신청 안내가 있는 자리로 바로 간다)
+  const APPLY = 'https://hs.gfieldacademy.net/promo/#price';
+  // 전광판: 한 줄씩 넘어간다. 실적은 원장님이 정한 「누적 400명 이상」만 쓴다(2026-12-26).
+  const BOARD = ['지필드 영재교육 누적 합격 400명 이상', '황소 대비 모의고사의 원조, 지필드 영재교육', '시그니처 2회와 최종 4회, 모두 문항별 풀이 강의', '틀린 문제마다 비슷한 문제 3개', '최종 1~4회를 모아 보는 누적 진단', '지필드 재원생과 성적 비교'];
+  const MANAGE = [['시험', '실제 시험 시간에 맞춰 풉니다. 지금 할 일을 원장님 목소리가 구간마다 알려 줍니다.'], ['진단', '틀린 번호만 누르면 약한 영역과 지필드 재원생 사이의 내 위치가 나옵니다.'], ['복습', '틀린 문제는 풀이 강의를 보고, 비슷한 문제로 다시 풀어 봅니다.'], ['누적', '최종 1~4회의 첫 응시 점수를 모아 실력이 흔들리지 않는지 확인합니다.']];
+  const manage = () => `<section class="manage" data-sec="manage"><div><h2>단순히 문제만 <br>푸는 것이 아닙니다</h2><p>생각하는 황소에 입학하는 것만으로는 충분하지 않습니다. 들어간 뒤에도 흔들리지 않는 실력을 만드는 것, 그것이 지필드의 관리입니다.</p></div><p class="sum"><b>400<small>명 이상</small></b><span>지필드 영재교육 누적 합격<br>황소 경시 · 필즈 · 소마 프리미어 · 영재원 · 특목 경시</span></p><ol>${MANAGE.map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join('')}</ol></section>`;
+  const COURSE = [['활용 모의고사', '9회', '대비를 시작할 때'], ['중급 모의고사', '4회', '시험에 익숙해지는 단계'], ['파이널 모의고사', '4회', '실전 연습과 누적 진단'], ['시크릿 추가 모의고사', '8회', '재원생 과정이나 수업 2개 이상 등록한 학생만']];
+  const more = () => `<section class="more" data-sec="more"><div><h2>모의고사를 더 풀고 싶다면</h2><p>지필드 영재교육 황소 대비 과정에서 필요한 모의고사만 골라 신청할 수 있습니다.</p><a class="btn lit" href="${APPLY}" target="_blank" rel="noopener">추가 모의고사 신청하기</a><small>지필드 과정 안내가 새 창으로 열립니다</small></div><ul>${COURSE.map(([a, n, b]) => `<li><b>${a}</b><i>${n}</i><span>${b}</span></li>`).join('')}</ul></section>`;
+  // 진단지 샘플: 실제 진단지를 가상의 틀린 번호로 만든다. 학생 기록이 아니며 저장된 점수도 바꾸지 않는다.
+  const SAMPLE = { last1: [3, 6, 9, 13, 14, 16, 18, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30], last2: [4, 8, 11, 13, 15, 17, 19, 20, 22, 23, 25, 26, 27, 28, 29, 30], last3: [1, 10, 12, 15, 18, 19, 20, 22, 24, 26, 27, 28, 29, 30] };
+  function sampleReport() {
+    const get = store.get, e = by('last3'); store.get = k => k.startsWith('wrong-') ? SAMPLE[k.slice(6)] ? { wrong: SAMPLE[k.slice(6)] } : null : get(k);
+    try { return report(e, new Set(SAMPLE.last3), false); } finally { store.get = get; }
+  }
+  function sampleView() {
+    main.innerHTML = title('진단지 샘플', '최종 1~3회를 본 학생을 가정한 예시입니다. 실제 학생의 성적이 아닙니다.', '<a class="btn main" href="#/check/last1">내 진단지 만들기</a>', '#/') + `<section class="panel" id="report">${sampleReport()}</section>`;
+    main.querySelectorAll('.bands,.go').forEach(x => x.remove());
+    const e = by('last3'), rec = priority(e, new Set(SAMPLE.last3)).items.map(i => i.no), boxes = [...document.querySelectorAll('[data-rec]')];
+    loadBank(e.id).then(all => boxes.forEach((d, k) => { d.querySelector('.rec').innerHTML = all.filter(x => x.no === rec[k]).map((x, j) => card(x, j + 1, e)).join(''); })).catch(() => boxes.forEach(d => d.remove()));
+  }
+  const preview = () => `<section class="block preview" data-sec="preview"><h2>틀린 번호만 누르면 <br>진단지와 유사문제가 나옵니다</h2><div><figure><a href="#/sample"><img src="covers/report.webp?v=1" width="1120" height="1118" alt="최종 3회 진단지 샘플. 점수, 재원생 중 상위 비율, 예상 위치와 영역별 정답률이 나온다" loading="lazy"></a><figcaption>최종 3회 진단지 샘플 · 가상의 점수입니다<a class="btn" href="#/sample">샘플 전체 보기</a></figcaption></figure>
+<div class="chain"><div class="orig"><h3>틀린 1번</h3><img src="covers/q-last3.webp?v=3" width="540" height="570" alt="최종 3회 1번, 겉면을 들어낸 쌓기나무의 개수를 구하는 문제" loading="lazy"></div><h3>같은 유형 유사문제 3개</h3><ul>${[1, 2, 3].map(n => `<li><img src="figs/last3-q01-v${n}.webp" alt="유사문제 ${n}번 그림" loading="lazy"></li>`).join('')}</ul><p>문제마다 정답과 풀이가 붙어 있고, 문제지로 인쇄할 수 있습니다.</p><a class="btn" href="#/similar/last3/1">유사문제 보기</a></div></div></section>`;
+  let endBoard = () => {};
+  function board() {
+    endBoard(); const p = document.querySelector('#board p'), b = document.getElementById('hold');
+    let i = 0, run = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const label = () => { b.textContent = run ? '멈춤' : '다음'; b.setAttribute('aria-label', run ? '넘어가는 글 멈추기' : '다음 글 보기'); };
+    const next = () => { i = (i + 1) % BOARD.length; p.textContent = BOARD[i]; p.classList.remove('in'); void p.offsetWidth; p.classList.add('in'); };
+    const id = setInterval(() => { if (run && !document.hidden) next(); }, 4200);
+    b.onclick = () => { if (run) run = false; else next(); label(); }; label();
+    endBoard = () => { clearInterval(id); endBoard = () => {}; };
   }
   function home() {
     const h = hello(), n = s => exams.filter(e => e.id.startsWith(s) && graded(e)).length, all = n('sig') + n('last');
     const path = [['talk', 'talk', '설명회', store.get('seminar') ? '봤어요' : '아직 안 봤어요', '#/seminar', !!store.get('seminar')], ['sig', 'paper', '시그니처', `${n('sig')} / 2회`, 'sig', n('sig') === 2], ['last', 'papers', '최종', `${n('last')} / 4회`, 'last', n('last') === 4], ['mark', 'mark', '채점·진단', all ? `${all}회 채점` : '채점 전', `#/check/${(by(store.get('last')) || exams[0]).id}`, false], ['bank', 'bank', '문제은행', '540문제', '#/bank', false]];
-    main.innerHTML = `<section class="hero"><div class="wrap"><div class="txt"><p class="kick">생각하는 황소 초등과정 입학시험 대비</p><h1>초등 선발대비<br>실전 모의고사</h1><div class="say" id="say" aria-live="polite"><p>${SAY[h.k[0]]}</p></div><div class="row"><a class="btn lit" id="cta" href="${h.go[1]}">${h.go[0]}</a><button class="btn line" id="tour">프로그램 소개</button></div></div>
-<div class="stage"><video id="face" muted playsinline preload="auto" width="512" height="512" poster="${still(h.k[0])}" aria-label="인사하는 선생님"></video><img class="alt" src="assets/docssam.webp" alt="" hidden><button class="snd" id="snd"></button></div></div></section>
+    main.innerHTML = `<section class="hero"><div class="wrap"><div class="txt"><p class="kick">생각하는 황소 초등 선발대비 실전 모의고사</p><h1>합격을 넘어, <br>가서 견딜 수 있는 힘</h1><div class="say" id="say" aria-live="polite"><p>${SAY[h.k[0]]}</p></div><div class="row"><a class="btn lit" id="cta" href="${h.go[1]}">${h.go[0]}</a><button class="btn line" id="tour">프로그램 소개</button></div></div>
+<div class="desk" aria-hidden="true"><img src="covers/hero.webp" width="912" height="1200" alt=""><svg viewBox="0 0 912 1200"><path transform="translate(-14 -4)" d="M96 38C60 22 20 40 16 74c-4 36 32 56 66 48 34-8 48-44 30-72-10-14-26-20-42-18"/><path transform="translate(-14 578)" d="M96 38C60 22 20 40 16 74c-4 36 32 56 66 48 34-8 48-44 30-72-10-14-26-20-42-18"/><path transform="translate(450 -4)" d="M96 38C60 22 20 40 16 74c-4 36 32 56 66 48 34-8 48-44 30-72-10-14-26-20-42-18"/><path d="M548 612c-26 38-56 74-92 106"/></svg></div>
+<div class="stage">${person('who', '인사하는 선생님')}<img class="alt" src="assets/docssam.webp" alt="" hidden><button class="snd" id="snd"></button></div></div></section>
 <nav class="path wrap" aria-label="학습 순서">${path.map(([k, i, t, s, to, ok]) => `<${to[0] === '#' ? `a href="${to}"` : `button data-jump="${to}"`} data-at="${k}"${ok ? ' class="ok"' : ''}><i>${icon(i)}</i><b>${t}</b><span>${s}</span></${to[0] === '#' ? 'a' : 'button'}>`).join('')}</nav>
-<div class="wrap">
+<div class="board" id="board"><div class="wrap"><p>${BOARD[0]}</p><button type="button" id="hold">멈춤</button></div></div>
+<div class="wrap">${manage()}${preview()}
 <section class="block" data-sec="talk"><h2>설명회와 기출</h2><div class="talk"><a class="pic" href="#/seminar"><img src="assets/seminar.webp" width="1280" height="720" alt=""><span class="play">${icon('talk')}설명회 보기<small>${SEMINAR.length}</small></span></a><div class="recallbox"><div><h3>2026 기출문제</h3><p>설명회에서 다룬 복기 문제 22문항</p><a class="btn" href="#/recall">문제와 답 보기</a></div><a class="peek" href="#/recall" tabindex="-1" aria-hidden="true">${[1, 9, 12].map(x => `<img src="recall/${x}.webp" width="1098" height="668" alt="" loading="lazy">`).join('')}</a></div></div></section>
 <section class="block" data-sec="sig"><h2>시그니처 실전 모의고사</h2><ul class="exams">${exams.filter(e => e.id.startsWith('sig')).map(examCard).join('')}</ul></section>
 <section class="block" data-sec="last"><h2>최종 실전 모의고사</h2><div class="last"><ul class="exams">${LAST.map(examCard).join('')}</ul>${comparePanel()}</div></section>
-<section class="block" data-sec="bank"><div class="bankbox"><div><h2>문제은행</h2><p>모의고사 문항마다 유사문제 3개씩, 모두 540문제입니다. 약한 유형만 골라 문제지로 인쇄하세요.</p><a class="btn main" href="#/bank">유형 골라 풀기</a></div><ul>${[['figs/original1-q07-v1.webp', 686, 578, '겹친 숫자의 합'], ['figs/original2-q13-v1.webp', 686, 456, '교실 학생 수'], ['figs/last3-q19-v1.webp', 800, 536, '크고 작은 사각형']].map(([s, a, b, t]) => `<li><img src="${s}" width="${a}" height="${b}" alt="" loading="lazy"><span>${t}</span></li>`).join('')}</ul></div></section></div>`;
-    const $ = id => document.getElementById(id), face = $('face'), line = $('say').firstChild;
+<section class="block" data-sec="bank"><div class="bankbox"><div><h2>문제은행</h2><p>모의고사 문항마다 유사문제 3개씩, 모두 540문제입니다. 약한 유형만 골라 문제지로 인쇄하세요.</p><a class="btn main" href="#/bank">유형 골라 풀기</a></div><ul>${[['figs/original1-q07-v1.webp', 686, 578, '겹친 숫자의 합'], ['figs/original2-q13-v1.webp', 686, 456, '교실 학생 수'], ['figs/last3-q19-v1.webp', 800, 536, '크고 작은 사각형']].map(([s, a, b, t]) => `<li><img src="${s}" width="${a}" height="${b}" alt="" loading="lazy"><span>${t}</span></li>`).join('')}</ul></div></section>${more()}</div>`;
+    board();
+    const $ = id => document.getElementById(id), cam = cutout($('who')), face = cam.v, line = $('say').firstChild;
     const glow = at => { main.querySelectorAll('.glow').forEach(x => x.classList.remove('glow')); if (at === 'tour') $('tour').classList.add('glow'); else { const step = at.startsWith('sig') ? 'sig' : at.startsWith('last') ? 'last' : at; main.querySelector(`.path [data-at="${step}"]`)?.classList.add('glow'); $('cta').classList.add('glow'); } };
     const label = () => { $('snd').innerHTML = sound ? `${icon('again')}다시 듣기` : `${icon('sound')}소리 켜기`; };
     let i = 0;
-    const show = play => { const k = h.k[i]; line.textContent = SAY[k]; glow(k === 'g0' ? 'tour' : h.at); face.poster = still(k); if (play) { face.src = clip(k); face.muted = !sound; face.play().catch(() => {}); } };
+    const show = play => { const k = h.k[i]; line.textContent = SAY[k]; glow(k === 'g0' ? 'tour' : h.at); cam.pose(k); if (play) { face.src = clip(k); face.muted = !sound; face.play().catch(() => {}); } };
     face.onended = () => { if (++i < h.k.length) show(true); else i = 0; };
-    face.onerror = () => { if (!face.getAttribute('src')) return; face.hidden = true; $('snd').hidden = true; main.querySelector('.alt').hidden = false; };
+    face.onerror = () => { if (!face.getAttribute('src')) return; $('who').hidden = true; $('snd').hidden = true; main.querySelector('.alt').hidden = false; };
     $('snd').onclick = () => { sound = true; label(); i = 0; show(true); };
     $('tour').onclick = tour;
     main.querySelectorAll('[data-jump]').forEach(b => { b.onclick = () => jump(b.dataset.jump); });
@@ -102,21 +154,21 @@
   const TOUR = [['t1', 'talk', '.talk .pic'], ['t2', 'sig', '[data-sec=sig] .exam'], ['t3', 'sig', '[data-sec=sig] [data-tour=check]'], ['t4', 'last', '.compare'], ['t5', 'sig', '[data-sec=sig] [data-tour=lecture]'], ['t6', 'bank', '.bankbox'], ['t7', '', '#cta']];
   let endTour = () => {};
   function tour() {
-    endTour(); document.getElementById('face')?.pause();
+    endTour(); document.querySelector('#who video')?.pause();
     const box = document.createElement('aside'); box.className = 'guide'; box.setAttribute('aria-label', '프로그램 소개');
-    box.innerHTML = `<video playsinline width="512" height="512"></video><div><p aria-live="polite"></p><div class="row"><span class="dots"></span><button data-g="-1">이전</button><button data-g="1">다음</button><button data-g="0">닫기</button></div></div>`;
+    box.innerHTML = `${person('', '')}<div><p aria-live="polite"></p><div class="row"><span class="dots"></span><button data-g="-1">이전</button><button data-g="1">다음</button><button data-g="0">닫기</button></div></div>`;
     document.body.append(box);
-    const v = box.querySelector('video'), text = box.querySelector('p'), off = () => document.querySelectorAll('.spot').forEach(x => x.classList.remove('spot'));
+    const cam = cutout(box.querySelector('.who')), v = cam.v, text = box.querySelector('p'), off = () => document.querySelectorAll('.spot').forEach(x => x.classList.remove('spot'));
     let i = 0, wait;
     const step = n => {
       clearTimeout(wait); off(); if (n < 0) n = 0; if (n >= TOUR.length) return endTour(); i = n;
       const [k, sec, sel] = TOUR[i]; text.textContent = SAY[k]; box.querySelector('.dots').textContent = `${i + 1} / ${TOUR.length}`;
-      main.querySelectorAll(sel).forEach(x => x.classList.add('spot')); sec ? jump(sec) : scrollTo({ top: 0, behavior: 'smooth' });
+      main.querySelectorAll(sel).forEach(x => x.classList.add('spot')); const to = main.querySelector(sel); if (sec && to) to.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: to.offsetHeight > innerHeight * .45 ? 'start' : 'center' }); else scrollTo({ top: 0, behavior: 'smooth' });
       box.querySelector('[data-g="-1"]').disabled = !i; box.querySelector('[data-g="1"]').textContent = i === TOUR.length - 1 ? '끝' : '다음';
-      v.poster = still(k); v.src = clip(k); v.play().catch(() => {});
+      cam.pose(k); v.src = clip(k); v.play().catch(() => {});
     };
     v.onended = () => { wait = setTimeout(() => step(i + 1), 700); };
-    v.onerror = () => { v.hidden = true; clearTimeout(wait); wait = setTimeout(() => step(i + 1), 6000); };
+    v.onerror = () => { box.querySelector('.who').hidden = true; clearTimeout(wait); wait = setTimeout(() => step(i + 1), 6000); };
     box.onclick = ev => { const b = ev.target.closest('[data-g]'); if (b) +b.dataset.g ? step(i + +b.dataset.g) : endTour(); };
     const esc = ev => { if (ev.key === 'Escape') endTour(); }; addEventListener('keydown', esc);
     endTour = () => { clearTimeout(wait); v.pause(); off(); box.remove(); removeEventListener('keydown', esc); endTour = () => {}; };
@@ -223,7 +275,7 @@
   const first = e => { const w = store.get('wrong-' + e.id)?.wrong; return w && new Set(w); };
   const points = (e, wrong) => r1(sum(e.items.filter(i => !wrong.has(i.no)), i => i.pts));
   const rankOf = (e, p) => (e.rank.find(x => p >= x[0]) || e.rank.at(-1))[1];
-  const word = s => s.replace(/,/g, ', ');
+  const word = s => s.replace(/,/g, ' · ').replace(/(안정권|가능)/g, ' $1').replace(/ {2,}/g, ' ');
   const place = (e, p) => word(e.bands.find(b => p >= b[1])[0]);
   const rate = (rows, area) => { const all = rows.flatMap(([e, w]) => e.items.filter(i => i.area === area).map(i => [i, w])); return r1(sum(all, ([i, w]) => w.has(i.no) ? 0 : i.pts) / sum(all, ([i]) => i.pts) * 100); };
   function total(e) {
@@ -267,9 +319,10 @@
   // 재원생 실제 성적과 비교. 참여 인원과 등수는 보이지 않고 비율만 쓴다(황소 아카이브 성적 기준과 같은 규칙).
   function versus(e, p, wrong) {
     const over = x => e.rank.findLast(r => r[0] >= x)?.[1] || 0, top = Math.max(e.rank[0][0], p), n = Math.floor(top / 5) + 1;
-    const bins = Array.from({ length: n }, (_, i) => (i ? over(i * 5) : 100) - over(i * 5 + 5)), max = Math.max(...bins), mine = Math.floor(p / 5), gap = r1(p - e.average), at = v => v / (n * 5) * 100;
+    const bins = Array.from({ length: n }, (_, i) => (i ? over(i * 5) : 100) - over(i * 5 + 5)), max = Math.max(...bins), gap = r1(p - e.average), at = v => v / (n * 5) * 100;
     const avg = a => { const all = e.items.filter(i => !a || i.area === a); return r1(sum(all, i => i.rate * i.pts) / sum(all, i => i.pts)); };
-    return `<h2>지필드 재원생과 비교</h2><p class="lead">재원생 중 <b>상위 ${rankOf(e, p)}%</b>, 평균 ${e.average}점보다 <b>${Math.abs(gap)}점 ${gap < 0 ? '낮습니다' : '높습니다'}</b></p><div class="hist" role="img" aria-label="재원생 점수 분포. 재원생 평균 ${e.average}점, 내 점수 ${p}점"><div class="bars">${bins.map((v, i) => `<i${i === mine ? ' class="on"' : ''} style="height:${Math.max(v / max * 100, 1)}%"></i>`).join('')}<span class="pin" style="left:${at(e.average)}%"><b>평균 ${e.average}</b></span><span class="pin me${at(p) > 78 ? ' end' : ''}" style="left:${at(p)}%"><b>내 점수 ${p}</b></span></div><div class="axis">${Array.from({ length: Math.floor(n / 2) + 1 }, (_, i) => `<span style="left:${at(i * 10)}%">${i * 10}</span>`).join('')}</div></div>
+    return `<h2>지필드 재원생과 비교</h2><p class="lead"><b class="tag">${place(e, p)}</b> 재원생 중 <b>상위 ${rankOf(e, p)}%</b>, 평균 ${e.average}점보다 <b>${Math.abs(gap)}점 ${gap < 0 ? '낮습니다' : '높습니다'}</b></p><div class="vs"><div class="hist" role="img" aria-label="재원생 점수 분포. 재원생 평균 ${e.average}점, 내 점수 ${p}점"><div class="bars">${bins.map((v, i) => `<i class="z${tone(e.bands.find(b => i * 5 + 2.5 >= b[1])[0])}" style="height:${Math.max(v / max * 100, 1)}%"></i>`).join('')}<span class="pin" style="left:${at(e.average)}%"><b>평균 ${e.average}</b></span><span class="pin me${at(p) > 78 ? ' end' : ''}" style="left:${at(p)}%"><b>내 점수 ${p}</b></span></div><div class="axis">${Array.from({ length: Math.floor(n / 2) + 1 }, (_, i) => `<span style="left:${at(i * 10)}%">${i * 10}</span>`).join('')}</div></div>
+<ol class="ladder" aria-label="예상 위치 기준">${e.bands.map((b, k) => { const me = b === e.bands.find(x => p >= x[1]); return `<li${me ? ' class="me-row" aria-current="true"' : ''}><i class="z${tone(b[0])}"></i><b>${word(b[0])}</b><span>${b[1] ? `${b[1]}점 이상` : `${e.bands[k - 1][1]}점 미만`}</span><span>${b[1] ? `상위 ${rankOf(e, b[1])}%` : ''}</span></li>`; }).join('')}</ol></div>
 <table class="tb area"><thead><tr><th>영역</th><th>내 득점률</th><th>재원생 평균</th><th>차이</th></tr></thead><tbody>${AREAS.map(a => { const v = rate([[e, wrong]], a), c = avg(a), d = r1(v - c); return `<tr><th>${a}</th><td><span class="rate"><i style="--w:${v}%"></i><b>${v}%</b></span></td><td><span class="rate c"><i style="--w:${c}%"></i><b>${c}%</b></span></td><td>${d > 0 ? '+' : ''}${d}%p</td></tr>`; }).join('')}</tbody></table>`;
   }
   function report(e, wrong, retry) {
@@ -386,9 +439,9 @@ ${wrongList(e, wrong)}`;
 
   function route() {
     const [, a = '', id, rest, more] = location.hash.split('/'), e = by(id), nums = s => (s || '').split(',').map(Number).filter(n => n >= 1 && n <= 30), nos = nums(rest), list = nums(more);
-    const go = { '': home, seminar, recall: recallView, bank: () => id === 'sheet' ? bankSheet() : bank() };
+    const go = { '': home, seminar, sample: sampleView, recall: recallView, bank: () => id === 'sheet' ? bankSheet() : bank() };
     if (e) Object.assign(go, { exam: () => exam(e), answer: () => answer(e), lecture: () => lecture(e, nos[0], list), check: () => check(e, rest === 'report' && !!again[e.id], rest === 'report'), similar: () => similar(e, nos, list, more === 'mix') });
-    endTour(); endTimer(); main.className = !e && !go[a] || !a ? 'home' : 'wrap';
+    endTour(); endTimer(); endBoard(); main.className = !e && !go[a] || !a ? 'home' : 'wrap';
     const cur = { seminar: 0, recall: 0, bank: 2 }[a] ?? 1;
     document.querySelectorAll('#nav a').forEach((x, i) => i === cur ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current'));
     Promise.resolve().then(go[a] || home).catch(x => { main.innerHTML = `<div class="empty" style="margin-top:28px"><h2>열지 못했습니다</h2><p>${esc(x.message)}</p><a class="btn" href="#/">첫 화면으로</a></div>`; });
