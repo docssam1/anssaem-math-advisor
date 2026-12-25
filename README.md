@@ -4,8 +4,8 @@
 
 - `data/exams.js` 시험 목록·문항·배점, `data/bank-*.js` 유사문제
 - `papers/` 시험지 쪽 그림, `recall/` 설명회·기출, `figs/` 유사문제 그림
-- `lessons/` 풀이 강의 영상: 공개 승인 전이라 저장소에 없습니다. 없으면 강의 화면에서 영상이 재생되지 않습니다.
+- 풀이 강의는 유튜브 영상을 문항별 시작 시각으로 엽니다.
 
 로컬에서 보기: `python3 -m http.server 8791`
 
-상태: 시안. 아직 배포하지 않았습니다.
+주소: https://docssam1.github.io/anssaem-math-advisor/

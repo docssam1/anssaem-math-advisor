@@ -3,7 +3,9 @@
   const { exams, recall } = window.MATH_EXAMS;
   // 설명회 영상 주소와 새로 만든 강의 영상은 여기에서 바꾼다.
   const SEMINAR = { drive: '1s35OFUfGl9iR4BXoGA_Siz7F1Nq2P0Ve', length: '67분 32초' };
-  const LESSONS = {}; Object.entries({"last1":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],"last2":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],"last3":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],"last4":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30]}).forEach(([id, list]) => list.forEach(n => { LESSONS[`${id}-${n}`] = `lessons/${id}-${String(n).padStart(2, '0')}.mp4?v=5`; }));
+  // 새 강의와 인사 영상은 공개 승인 전이라 작업 컴퓨터에서만 나온다. 공개 주소에서는 유튜브 강의와 글 인사를 쓴다.
+  const HERE = /^(127\.|localhost$)/.test(location.hostname);
+  const LESSONS = {}; if (HERE) Object.entries({"last1":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],"last2":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],"last3":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],"last4":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30]}).forEach(([id, list]) => list.forEach(n => { LESSONS[`${id}-${n}`] = `lessons/${id}-${String(n).padStart(2, '0')}.mp4?v=5`; }));
   const main = document.getElementById('main'), paper = document.getElementById('print');
   const by = id => exams.find(e => e.id === id);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -90,7 +92,7 @@
   }
   // 지필드 황소 대비 과정(신청 안내가 있는 자리로 바로 간다)
   const APPLY = 'https://hs.gfieldacademy.net/promo/#price';
-  // 전광판: 한 줄씩 넘어간다. 실적은 원장님이 정한 「누적 400명 이상」만 쓴다(2026-12-26).
+  // 전광판: 한 줄씩 넘어간다. 실적은 「누적 400명 이상」만 쓴다.
   const BOARD = ['지필드 영재교육 누적 합격 400명 이상', '황소 대비 모의고사의 원조, 지필드 영재교육', '시그니처 2회와 최종 4회, 모두 문항별 풀이 강의', '틀린 문제마다 비슷한 문제 3개', '최종 1~4회를 모아 보는 누적 진단', '지필드 재원생과 성적 비교'];
   const MANAGE = [['시험', '실제 시험 시간에 맞춰 풉니다. 지금 할 일을 원장님 목소리가 구간마다 알려 줍니다.'], ['진단', '틀린 번호만 누르면 약한 영역과 지필드 재원생 사이의 내 위치가 나옵니다.'], ['복습', '틀린 문제는 풀이 강의를 보고, 비슷한 문제로 다시 풀어 봅니다.'], ['누적', '최종 1~4회의 첫 응시 점수를 모아 실력이 흔들리지 않는지 확인합니다.']];
   const manage = () => `<section class="manage" data-sec="manage"><div><h2>단순히 문제만 <br>푸는 것이 아닙니다</h2><p>생각하는 황소에 입학하는 것만으로는 충분하지 않습니다. 들어간 뒤에도 흔들리지 않는 실력을 만드는 것, 그것이 지필드의 관리입니다.</p></div><p class="sum"><b>400<small>명 이상</small></b><span>지필드 영재교육 누적 합격<br>황소 경시 · 필즈 · 소마 프리미어 · 영재원 · 특목 경시</span></p><ol>${MANAGE.map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join('')}</ol></section>`;
@@ -138,9 +140,10 @@
     const glow = at => { main.querySelectorAll('.glow').forEach(x => x.classList.remove('glow')); if (at === 'tour') $('tour').classList.add('glow'); else { const step = at.startsWith('sig') ? 'sig' : at.startsWith('last') ? 'last' : at; main.querySelector(`.path [data-at="${step}"]`)?.classList.add('glow'); $('cta').classList.add('glow'); } };
     const label = () => { $('snd').innerHTML = sound ? `${icon('again')}다시 듣기` : `${icon('sound')}소리 켜기`; };
     let i = 0;
-    const show = play => { const k = h.k[i]; line.textContent = SAY[k]; glow(k === 'g0' ? 'tour' : h.at); cam.pose(k); if (play) { face.src = clip(k); face.muted = !sound; face.play().catch(() => {}); } };
+    const plain = () => { $('who').hidden = true; $('snd').hidden = true; main.querySelector('.alt').hidden = false; };
+    const show = play => { const k = h.k[i]; line.textContent = SAY[k]; glow(k === 'g0' ? 'tour' : h.at); if (!HERE) return plain(); cam.pose(k); if (play) { face.src = clip(k); face.muted = !sound; face.play().catch(() => {}); } };
     face.onended = () => { if (++i < h.k.length) show(true); else i = 0; };
-    face.onerror = () => { if (!face.getAttribute('src')) return; $('who').hidden = true; $('snd').hidden = true; main.querySelector('.alt').hidden = false; };
+    face.onerror = () => { if (face.getAttribute('src')) plain(); };
     $('snd').onclick = () => { sound = true; label(); i = 0; show(true); };
     $('tour').onclick = tour;
     main.querySelectorAll('[data-jump]').forEach(b => { b.onclick = () => jump(b.dataset.jump); });
@@ -165,6 +168,7 @@
       const [k, sec, sel] = TOUR[i]; text.textContent = SAY[k]; box.querySelector('.dots').textContent = `${i + 1} / ${TOUR.length}`;
       main.querySelectorAll(sel).forEach(x => x.classList.add('spot')); const to = main.querySelector(sel); if (sec && to) to.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: to.offsetHeight > innerHeight * .45 ? 'start' : 'center' }); else scrollTo({ top: 0, behavior: 'smooth' });
       box.querySelector('[data-g="-1"]').disabled = !i; box.querySelector('[data-g="1"]').textContent = i === TOUR.length - 1 ? '끝' : '다음';
+      if (!HERE) return v.onerror();
       cam.pose(k); v.src = clip(k); v.play().catch(() => {});
     };
     v.onended = () => { wait = setTimeout(() => step(i + 1), 700); };
