@@ -3,9 +3,8 @@
   const { exams, recall } = window.MATH_EXAMS;
   // 설명회 영상 주소와 새로 만든 강의 영상은 여기에서 바꾼다.
   const SEMINAR = { drive: '1s35OFUfGl9iR4BXoGA_Siz7F1Nq2P0Ve', length: '67분 32초' };
-  // 새 강의와 인사 영상은 공개 승인 전이라 작업 컴퓨터에서만 나온다. 공개 주소에서는 유튜브 강의와 글 인사를 쓴다.
-  const HERE = /^(127\.|localhost$)/.test(location.hostname);
-  const LESSONS = {}; if (HERE) Object.entries({"last1":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],"last2":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],"last3":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],"last4":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30]}).forEach(([id, list]) => list.forEach(n => { LESSONS[`${id}-${n}`] = `lessons/${id}-${String(n).padStart(2, '0')}.mp4?v=5`; }));
+  // 새 강의가 없는 문항(시그니처)은 유튜브 영상을 문항 시작 시각부터 연다.
+  const LESSONS = {}; Object.entries({"last1":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],"last2":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],"last3":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],"last4":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30]}).forEach(([id, list]) => list.forEach(n => { LESSONS[`${id}-${n}`] = `lessons/${id}-${String(n).padStart(2, '0')}.mp4?v=5`; }));
   const main = document.getElementById('main'), paper = document.getElementById('print');
   const by = id => exams.find(e => e.id === id);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -141,7 +140,7 @@
     const label = () => { $('snd').innerHTML = sound ? `${icon('again')}다시 듣기` : `${icon('sound')}소리 켜기`; };
     let i = 0;
     const plain = () => { $('who').hidden = true; $('snd').hidden = true; main.querySelector('.alt').hidden = false; };
-    const show = play => { const k = h.k[i]; line.textContent = SAY[k]; glow(k === 'g0' ? 'tour' : h.at); if (!HERE) return plain(); cam.pose(k); if (play) { face.src = clip(k); face.muted = !sound; face.play().catch(() => {}); } };
+    const show = play => { const k = h.k[i]; line.textContent = SAY[k]; glow(k === 'g0' ? 'tour' : h.at); cam.pose(k); if (play) { face.src = clip(k); face.muted = !sound; face.play().catch(() => {}); } };
     face.onended = () => { if (++i < h.k.length) show(true); else i = 0; };
     face.onerror = () => { if (face.getAttribute('src')) plain(); };
     $('snd').onclick = () => { sound = true; label(); i = 0; show(true); };
@@ -168,7 +167,6 @@
       const [k, sec, sel] = TOUR[i]; text.textContent = SAY[k]; box.querySelector('.dots').textContent = `${i + 1} / ${TOUR.length}`;
       main.querySelectorAll(sel).forEach(x => x.classList.add('spot')); const to = main.querySelector(sel); if (sec && to) to.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: to.offsetHeight > innerHeight * .45 ? 'start' : 'center' }); else scrollTo({ top: 0, behavior: 'smooth' });
       box.querySelector('[data-g="-1"]').disabled = !i; box.querySelector('[data-g="1"]').textContent = i === TOUR.length - 1 ? '끝' : '다음';
-      if (!HERE) return v.onerror();
       cam.pose(k); v.src = clip(k); v.play().catch(() => {});
     };
     v.onended = () => { wait = setTimeout(() => step(i + 1), 700); };
