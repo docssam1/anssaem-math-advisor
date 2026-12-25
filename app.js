@@ -3,7 +3,7 @@
   const { exams, recall } = window.MATH_EXAMS;
   // 설명회 영상 주소와 새로 만든 강의 영상은 여기에서 바꾼다.
   const SEMINAR = { drive: '1s35OFUfGl9iR4BXoGA_Siz7F1Nq2P0Ve', length: '67분 32초' };
-  const LESSONS = {}; Object.entries({"last1":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],"last2":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],"last3":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],"last4":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30]}).forEach(([id, list]) => list.forEach(n => { LESSONS[`${id}-${n}`] = `lessons/${id}-${String(n).padStart(2, '0')}.mp4?v=4`; }));
+  const LESSONS = {}; Object.entries({"last1":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],"last2":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],"last3":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],"last4":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30]}).forEach(([id, list]) => list.forEach(n => { LESSONS[`${id}-${n}`] = `lessons/${id}-${String(n).padStart(2, '0')}.mp4?v=5`; }));
   const main = document.getElementById('main'), paper = document.getElementById('print');
   const by = id => exams.find(e => e.id === id);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -36,7 +36,7 @@
   const graded = e => store.get('wrong-' + e.id)?.wrong;
   // 아바타 인사말. 영상은 hello/<이름>.mp4 이고, 글을 바꾸면 영상도 다시 만들어야 한다.
   const SAY = {
-    g1: '안녕하세요. 아직 수업을 시작하지 않았네요. 먼저 설명회를 들어 보세요.',
+    g1: '안녕하세요. 독쌤입니다. 합격을 넘어, 성공하는 공부 습관을 만들겠습니다. 아래 설명회 영상을 먼저 봐 주세요.',
     g0: '전체 프로그램이 궁금하다면, 프로그램 소개 버튼을 눌러 주세요.',
     g2: '설명회는 잘 들으셨나요? 이제 모의고사를 풀어 볼까요?',
     g3: '풀던 모의고사가 있네요. 다 풀었으면 채점해 볼까요?',
@@ -51,7 +51,7 @@
     t6: '마지막은 문제은행입니다. 모의고사 문항마다 비슷한 문제가 세 개씩 있어요. 약한 유형만 골라 문제지를 만들어 보세요.',
     t7: '그럼 이제 시작해 볼까요?'
   };
-  const clip = k => `hello/${k}.mp4?v=4`, still = k => `hello/${k}.webp?v=4`;
+  const clip = k => `hello/${k}.mp4?v=5`, still = k => `hello/${k}.webp?v=5`;
   // 뒷배경 없는 인물. 영상은 위 절반이 색, 아래 절반이 투명도이고 여기서 한 장면씩 합친다.
   const person = (id, label) => `<div class="who"${id ? ` id="${id}"` : ''}><img alt="${label}" width="512" height="512"><canvas width="512" height="512" aria-hidden="true"></canvas><video playsinline preload="auto" tabindex="-1" aria-hidden="true"></video></div>`;
   function cutout(box) {
