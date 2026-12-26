@@ -8,6 +8,9 @@
   const main = document.getElementById('main'), paper = document.getElementById('print');
   const by = id => exams.find(e => e.id === id);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const solutionText = (e, i) => i.x || window.SIGNATURE_SOLUTIONS?.[e.id]?.[i.no] || "";
+  const solutionPDF = e => `answers/${e.id}-solutions.pdf?v=1`;
+  const pdfLink = (e, cls, label) => `<a class="${cls}" href="${solutionPDF(e)}" download="${esc(e.name)}_정답과풀이.pdf" aria-label="${esc(e.name)} 정답과 풀이 PDF 다운로드">${label}</a>`;
   const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   const AREAS = ['수·규칙찾기', '식의 계산', '도형', '경우의 수'];
   const store = { get(k) { try { return JSON.parse(localStorage.getItem('am-' + k)) || null; } catch { return null; } }, set(k, v) { try { localStorage.setItem('am-' + k, JSON.stringify(v)); } catch {} } };
@@ -81,7 +84,7 @@
     return { k: ['g1', 'g0'], at: 'talk', go: ['설명회 보기', '#/seminar'] };
   }
   const cover = e => { const w = graded(e); return `<a class="cover" href="#/exam/${e.id}" tabindex="-1" aria-hidden="true"><img src="covers/q-${e.id}.webp?v=3" width="540" height="570" alt="">${w ? `<span class="stamp"><b>${points(e, new Set(w))}</b>점</span>` : ''}</a>`; };
-  const examCard = e => { const w = graded(e); return `<li class="exam" data-at="${e.id}">${cover(e)}<div class="info"><h3>${e.mark.join(' ')}</h3><p>${e.minutes}분 · 30문항${w ? ` · <b class="red">틀린 문항 ${w.length}개</b>` : store.get('open-' + e.id) ? ' · 채점 전' : ''}</p><div class="row"><a class="btn main" href="#/exam/${e.id}" aria-label="${e.name} ${w ? '다시 풀기' : '시작하기'}">${w ? '다시 풀기' : '시작하기'}</a><a class="btn soft" data-tour="check" href="#/check/${e.id}" aria-label="${e.name} 채점·진단">채점·진단</a></div><div class="links"><button data-print="${e.id}" aria-label="${e.name} 시험지 인쇄">인쇄</button><a href="#/answer/${e.id}" aria-label="${e.name} 답안">답안</a><a data-tour="lecture" href="#/lecture/${e.id}" aria-label="${e.name} 풀이 강의">풀이 강의</a><a href="#/similar/${e.id}" aria-label="${e.name} 유사문제">유사문제</a></div></div></li>`; };
+  const examCard = e => { const w = graded(e); return `<li class="exam" data-at="${e.id}">${cover(e)}<div class="info"><h3>${e.mark.join(' ')}</h3><p>${e.minutes}분 · 30문항${w ? ` · <b class="red">틀린 문항 ${w.length}개</b>` : store.get('open-' + e.id) ? ' · 채점 전' : ''}</p><div class="row"><a class="btn main" href="#/exam/${e.id}" aria-label="${e.name} ${w ? '다시 풀기' : '시작하기'}">${w ? '다시 풀기' : '시작하기'}</a><a class="btn soft" data-tour="check" href="#/check/${e.id}" aria-label="${e.name} 채점·진단">채점·진단</a></div><div class="links"><button data-print="${e.id}" aria-label="${e.name} 시험지 인쇄">인쇄</button><a href="#/answer/${e.id}" aria-label="${e.name} 답안">답안</a>${pdfLink(e, "", "풀이 PDF")}<a data-tour="lecture" href="#/lecture/${e.id}" aria-label="${e.name} 풀이 강의">풀이 강의</a><a href="#/similar/${e.id}" aria-label="${e.name} 유사문제">유사문제</a></div></div></li>`; };
   // 아카이브 성적 기준의 판정(일품·실력·심화·경시)을 색 단계로: 0 노력요함 … 5 경시 가능
   const tone = s => s === '경시 가능' ? 5 : ['노력', '일품', '실력', '심화', '경시'].indexOf(s.slice(0, 2));
   const levels = e => { const o = []; [...e.bands].reverse().forEach(([s, v]) => { const n = Math.min(4, tone(s)); if (n && !o.some(x => x[0] === n)) o.push([n, v]); }); return o; };
@@ -251,8 +254,8 @@
 
   function answer(e) {
     const timed = e.items[0].t != null;
-    main.innerHTML = title(`${e.name} 답안`, '', `<button class="btn" id="ap">답안 인쇄</button><a class="btn" href="#/lecture/${e.id}">풀이 강의 전체</a><a class="btn main" href="#/check/${e.id}">채점·진단</a>`) + `<ol class="panel ans">${e.items.map(i => `<li><b class="no">${i.no}</b><div><strong>${esc(i.a)}</strong><p>${esc(i.type)} · ${i.area} · ${i.pts}점</p>${i.x ? `<p class="x">${esc(i.x)}</p>` : ''}</div>${timed ? `<a class="btn" href="#/lecture/${e.id}/${i.no}" aria-label="${i.no}번 풀이 영상">영상 ${clock(i.t)}</a>` : ''}</li>`).join('')}</ol>`;
-    document.getElementById('ap').onclick = () => print(`<div class="cols">${e.items.map(i => `<div class="pq an"><b>${i.no}.</b><b>${esc(i.a)}</b><small>${esc(i.type)} · ${i.pts}점</small>${esc(i.x || '')}</div>`).join('')}</div>`, `${e.name} 답안`);
+    main.innerHTML = title(`${e.name} 정답과 풀이`, '30문항 · 문항별 풀이', `${pdfLink(e, "btn main", "정답·풀이 PDF 다운로드")}<button class="btn" id="ap">답안 인쇄</button><a class="btn" href="#/lecture/${e.id}">풀이 강의 전체</a><a class="btn main" href="#/check/${e.id}">채점·진단</a>`) + `<ol class="panel ans">${e.items.map(i => `<li><b class="no">${i.no}</b><div><strong>${esc(i.a)}</strong><p>${esc(i.type)} · ${i.area} · ${i.pts}점</p>${solutionText(e, i) ? `<p class="x">${esc(solutionText(e, i))}</p>` : ''}</div>${timed ? `<a class="btn" href="#/lecture/${e.id}/${i.no}" aria-label="${i.no}번 풀이 영상">영상 ${clock(i.t)}</a>` : ''}</li>`).join('')}</ol>`;
+    document.getElementById('ap').onclick = () => print(`<div class="cols">${e.items.map(i => `<div class="pq an"><b>${i.no}.</b><b>${esc(i.a)}</b><small>${esc(i.type)} · ${i.pts}점</small>${esc(solutionText(e, i))}</div>`).join('')}</div>`, `${e.name} 정답과 풀이`);
   }
 
   // 유튜브 재생 시각을 받아, 다음 문항이 시작되는 때(또는 영상 끝)에 멈추고 알린다. 직접 건너뛴 경우에는 멈추지 않는다.
