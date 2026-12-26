@@ -138,8 +138,8 @@
     const $ = id => document.getElementById(id), cam = cutout($('who')), face = cam.v, line = $('say').firstChild;
     const glow = at => { main.querySelectorAll('.glow').forEach(x => x.classList.remove('glow')); if (at === 'tour') $('tour').classList.add('glow'); else { const step = at.startsWith('sig') ? 'sig' : at.startsWith('last') ? 'last' : at; main.querySelector(`.path [data-at="${step}"]`)?.classList.add('glow'); $('cta').classList.add('glow'); } };
     const button = $('snd'), first = h.k[0];
-    let i = 0, blocked = false, pending = false, alive = true, generation = 0;
-    const label = () => { button.innerHTML = blocked ? `${icon('sound')}소리 켜기` : `${icon('again')}다시 듣기`; };
+    let i = 0, blocked = false, pending = false, active = false, alive = true, generation = 0;
+    const label = () => { button.innerHTML = blocked ? `${icon('sound')}소리 켜기` : active ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" fill="currentColor"/></svg>인사 멈추기' : `${icon('again')}${said === first ? '다시 듣기' : '인사 듣기'}`; };
     const stopRetry = () => { document.removeEventListener('click', retry, true); document.removeEventListener('keydown', retry, true); };
     function retry(ev) {
       if (!alive || !blocked || !ev.isTrusted || document.hidden) return;
@@ -154,7 +154,7 @@
     const show = (play, audible = !blocked) => {
       const k = h.k[i]; line.textContent = SAY[k]; glow(k === 'g0' ? 'tour' : h.at); cam.pose(k);
       if (!play) return;
-      const request = ++generation; pending = true;
+      const request = ++generation; pending = true; active = true; label();
       face.src = clip(k); face.muted = !audible;
       face.play().then(() => {
         if (!alive || request !== generation) return;
@@ -167,14 +167,14 @@
           // Browsers may require an initial user gesture for audible autoplay.
           // Preserve the original silent animation; the first eligible tap starts the greeting with sound.
           blocked = true; label(); allowRetry(); face.muted = true;
-          face.play().catch(() => {});
-        }
+          face.play().catch(() => { if (alive && request === generation) { active = false; label(); } });
+        } else { active = false; label(); }
       });
     };
-    face.onended = () => { if (alive && !pending && ++i < h.k.length) show(true); else i = 0; };
+    face.onended = () => { if (!alive || !active || pending) return; if (++i < h.k.length) show(true); else { i = 0; active = false; label(); } };
     face.onerror = () => { if (face.getAttribute('src')) plain(); };
-    button.onclick = () => { i = 0; show(true, true); };
-    $('tour').onclick = () => { generation++; pending = false; stopRetry(); face.pause(); tour(); };
+    button.onclick = () => { if (active && !blocked) { generation++; pending = false; active = false; said = first; face.pause(); stopRetry(); label(); } else { i = 0; show(true, true); } };
+    $('tour').onclick = () => { generation++; pending = false; active = false; stopRetry(); face.pause(); label(); tour(); };
     main.querySelectorAll('[data-jump]').forEach(b => { b.onclick = () => jump(b.dataset.jump); });
     label();
     // Sound on by default. Reduced-motion visitors can use the explicit play control.
