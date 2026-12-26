@@ -4,7 +4,7 @@
   // 설명회 영상 주소와 새로 만든 강의 영상은 여기에서 바꾼다.
   const SEMINAR = { drive: '1s35OFUfGl9iR4BXoGA_Siz7F1Nq2P0Ve', length: '67분 32초' };
   // 새 강의가 없는 문항(시그니처)은 유튜브 영상을 문항 시작 시각부터 연다.
-  const LESSONS = {}; Object.entries({"last1":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],"last2":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],"last3":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],"last4":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30]}).forEach(([id, list]) => list.forEach(n => { LESSONS[`${id}-${n}`] = `lessons/${id}-${String(n).padStart(2, '0')}.mp4?v=5`; }));
+  const LESSONS = {}; Object.entries({"sig1":[1],"last1":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],"last2":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],"last3":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],"last4":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30]}).forEach(([id, list]) => list.forEach(n => { LESSONS[`${id}-${n}`] = `lessons/${id}-${String(n).padStart(2, '0')}.mp4?v=5`; }));
   const main = document.getElementById('main'), paper = document.getElementById('print');
   const by = id => exams.find(e => e.id === id);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -278,7 +278,7 @@
   function lecture(e, no, list = []) {
     store.set('lec-' + e.id, 1);
     const timed = e.items[0].t != null;
-    const plan = n => timed && list.length > 1 && list.includes(n) ? list : [], tail = n => list.includes(n) ? '/' + list.join(',') : '';
+    const plan = n => timed && list.length > 0 && list.includes(n) ? list : [], tail = n => list.includes(n) ? '/' + list.join(',') : '';
     main.innerHTML = title(`${e.name} 풀이 강의`, list.length ? `진단지에서 고른 오답 ${list.length}문항을 이어서 봅니다.` : '', `<a class="btn" href="#/exam/${e.id}">시험지 보기</a><a class="btn" href="#/answer/${e.id}">답안</a><a class="btn soft" href="#/check/${e.id}">채점·진단</a>`, list.length ? `#/check/${e.id}/report` : '#/') + `<div class="watch"><div><div class="player" id="player"></div><div class="now" id="now"></div></div><div class="toc" id="toc">${e.items.map(i => `<button data-no="${i.no}"${list.includes(i.no) ? ' class="mine"' : ''}><b>${i.no}</b><span>${esc(i.type)}</span><span>${timed ? clock(i.t) : ''}</span></button>`).join('')}</div></div>`;
     // 풀이가 끝나면 다음 문제 해설과 유사문제로 잇는다. 시각이 없는 회차는 영상 전체가 끝났을 때만 나온다.
     const finish = n => {
