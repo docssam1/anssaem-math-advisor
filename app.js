@@ -69,7 +69,7 @@
     v.addEventListener('playing', () => { if (!on) { on = true; next(loop); } }); v.addEventListener('ended', paint);
     return { v, pose: k => { if (img.style.visibility !== 'hidden') img.src = still(k); } };
   }
-  let sound = false, said = '';
+  let said = '', endHello = () => {};
   // 지금까지 한 일에 따라 인사, 권할 단추, 반짝일 곳을 정한다.
   function hello() {
     const next = exams.find(e => !graded(e)), open = exams.find(e => store.get('open-' + e.id) && !graded(e)), last = by(store.get('last')), miss = last && graded(last) || [];
@@ -137,18 +137,49 @@
     board();
     const $ = id => document.getElementById(id), cam = cutout($('who')), face = cam.v, line = $('say').firstChild;
     const glow = at => { main.querySelectorAll('.glow').forEach(x => x.classList.remove('glow')); if (at === 'tour') $('tour').classList.add('glow'); else { const step = at.startsWith('sig') ? 'sig' : at.startsWith('last') ? 'last' : at; main.querySelector(`.path [data-at="${step}"]`)?.classList.add('glow'); $('cta').classList.add('glow'); } };
-    const label = () => { $('snd').innerHTML = sound ? `${icon('again')}다시 듣기` : `${icon('sound')}소리 켜기`; };
-    let i = 0;
-    const plain = () => { $('who').hidden = true; $('snd').hidden = true; main.querySelector('.alt').hidden = false; };
-    const show = play => { const k = h.k[i]; line.textContent = SAY[k]; glow(k === 'g0' ? 'tour' : h.at); cam.pose(k); if (play) { face.src = clip(k); face.muted = !sound; face.play().catch(() => {}); } };
-    face.onended = () => { if (++i < h.k.length) show(true); else i = 0; };
+    const button = $('snd'), first = h.k[0];
+    let i = 0, blocked = false, pending = false, alive = true, generation = 0;
+    const label = () => { button.innerHTML = blocked ? `${icon('sound')}소리 켜기` : `${icon('again')}다시 듣기`; };
+    const stopRetry = () => { document.removeEventListener('click', retry, true); document.removeEventListener('keydown', retry, true); };
+    function retry(ev) {
+      if (!alive || !blocked || !ev.isTrusted || document.hidden) return;
+      if (ev.type === 'keydown' && !['Enter', ' '].includes(ev.key)) return;
+      // A control that opens another screen (or the tour) owns that gesture.
+      if (ev.target instanceof Element && ev.target.closest('a, #snd, #tour, [data-print]')) return;
+      i = 0; show(true, true);
+    }
+    const allowRetry = () => { document.addEventListener('click', retry, true); document.addEventListener('keydown', retry, true); };
+    endHello = () => { alive = false; generation++; stopRetry(); face.onended = null; face.onerror = null; face.pause(); endHello = () => {}; };
+    const plain = () => { if (!alive) return; stopRetry(); $('who').hidden = true; button.hidden = true; main.querySelector('.alt').hidden = false; };
+    const show = (play, audible = !blocked) => {
+      const k = h.k[i]; line.textContent = SAY[k]; glow(k === 'g0' ? 'tour' : h.at); cam.pose(k);
+      if (!play) return;
+      const request = ++generation; pending = true;
+      face.src = clip(k); face.muted = !audible;
+      face.play().then(() => {
+        if (!alive || request !== generation) return;
+        pending = false;
+        if (audible) { blocked = false; said = first; stopRetry(); label(); }
+      }).catch(err => {
+        if (!alive || request !== generation) return;
+        pending = false;
+        if (err.name === 'NotAllowedError' && audible) {
+          // Browsers may require an initial user gesture for audible autoplay.
+          // Preserve the original silent animation; the first eligible tap starts the greeting with sound.
+          blocked = true; label(); allowRetry(); face.muted = true;
+          face.play().catch(() => {});
+        }
+      });
+    };
+    face.onended = () => { if (alive && !pending && ++i < h.k.length) show(true); else i = 0; };
     face.onerror = () => { if (face.getAttribute('src')) plain(); };
-    $('snd').onclick = () => { sound = true; label(); i = 0; show(true); };
-    $('tour').onclick = tour;
+    button.onclick = () => { i = 0; show(true, true); };
+    $('tour').onclick = () => { generation++; pending = false; stopRetry(); face.pause(); tour(); };
     main.querySelectorAll('[data-jump]').forEach(b => { b.onclick = () => jump(b.dataset.jump); });
     label();
-    // 같은 인사는 이번 방문에서 한 번만 저절로 나온다. 움직임을 줄인 기기에서는 단추를 눌러야 나온다.
-    show(said !== h.k[0] && !matchMedia('(prefers-reduced-motion: reduce)').matches); said = h.k[0];
+    // Sound on by default. Reduced-motion visitors can use the explicit play control.
+    show(said !== first && !matchMedia('(prefers-reduced-motion: reduce)').matches);
+
   }
   const jump = s => main.querySelector(`[data-sec="${s}"]`)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
 
@@ -443,7 +474,7 @@ ${wrongList(e, wrong)}`;
     const [, a = '', id, rest, more] = location.hash.split('/'), e = by(id), nums = s => (s || '').split(',').map(Number).filter(n => n >= 1 && n <= 30), nos = nums(rest), list = nums(more);
     const go = { '': home, seminar, sample: sampleView, recall: recallView, bank: () => id === 'sheet' ? bankSheet() : bank() };
     if (e) Object.assign(go, { exam: () => exam(e), answer: () => answer(e), lecture: () => lecture(e, nos[0], list), check: () => check(e, rest === 'report' && !!again[e.id], rest === 'report'), similar: () => similar(e, nos, list, more === 'mix') });
-    endTour(); endTimer(); endBoard(); main.className = !e && !go[a] || !a ? 'home' : 'wrap';
+    endHello(); endTour(); endTimer(); endBoard(); main.className = !e && !go[a] || !a ? 'home' : 'wrap';
     const cur = { seminar: 0, recall: 0, bank: 2 }[a] ?? 1;
     document.querySelectorAll('#nav a').forEach((x, i) => i === cur ? x.setAttribute('aria-current', 'page') : x.removeAttribute('aria-current'));
     Promise.resolve().then(go[a] || home).catch(x => { main.innerHTML = `<div class="empty" style="margin-top:28px"><h2>열지 못했습니다</h2><p>${esc(x.message)}</p><a class="btn" href="#/">첫 화면으로</a></div>`; });
